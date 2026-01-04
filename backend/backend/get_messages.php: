@@ -1,0 +1,67 @@
+<?php
+session_start();
+include "config.php";
+
+if (!isset($_SESSION['user'])) {
+    exit;
+}
+
+$user_id = $_SESSION['user']['id'];
+$db = new SQLite3('database.db');
+
+$query = "SELECT m.*, u.fullname as sender_name, i.name as item_name 
+          FROM messages m 
+          LEFT JOIN users u ON m.sender_id = u.id 
+          LEFT JOIN items i ON m.item_id = i.id 
+          WHERE m.recipient_id = :user_id 
+          ORDER BY m.created_at DESC";
+
+$stmt = $db->prepare($query);
+$stmt->bindValue(':user_id', $user_id, SQLITE3_TEXT);
+$result = $stmt->execute();
+
+echo '<div class="messages-container">';
+
+if ($result) {
+    $has_messages = false;
+    while ($message = $result->fetchArray(SQLITE3_ASSOC)) {
+        $has_messages = true;
+        $is_read_class = $message['is_read'] ? 'read' : 'unread';
+        
+        echo '<div class="message-item ' . $is_read_class . '">';
+        echo '<div class="message-header">';
+        echo '<strong>' . htmlspecialchars($message['sender_name'] ?: 'System') . '</strong>';
+        echo '<span class="message-time">' . date('M j, g:i a', strtotime($message['created_at'])) . '</span>';
+        echo '</div>';
+        
+        if ($message['item_name']) {
+            echo '<div class="message-item-ref">Re: ' . htmlspecialchars($message['item_name']) . '</div>';
+        }
+        
+        echo '<div class="message-body">' . nl2br(htmlspecialchars($message['message'])) . '</div>';
+        echo '</div>';
+    }
+    
+    if (!$has_messages) {
+        echo '<div style="text-align: center; padding: 40px; color: var(--gray);">';
+        echo '<i class="fas fa-bell-slash" style="font-size: 3rem; margin-bottom: 20px;"></i>';
+        echo '<h3>No notifications</h3>';
+        echo '<p>You\'re all caught up!</p>';
+        echo '</div>';
+    }
+} else {
+    echo '<div style="text-align: center; padding: 40px; color: var(--gray);">';
+    echo '<i class="fas fa-exclamation-triangle" style="font-size: 3rem; margin-bottom: 20px;"></i>';
+    echo '<h3>Error loading messages</h3>';
+    echo '</div>';
+}
+
+echo '</div>';
+
+// Mark all messages as read
+$update_stmt = $db->prepare("UPDATE messages SET is_read = 1 WHERE recipient_id = :user_id");
+$update_stmt->bindValue(':user_id', $user_id, SQLITE3_TEXT);
+$update_stmt->execute();
+
+$db->close();
+?>

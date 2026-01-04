@@ -1,0 +1,41 @@
+<?php
+include "backend/config.php";
+if (!isset($_SESSION['user']) || $_SESSION['user']['role'] !== 'admin') {
+    die("Access Denied");
+}
+?>
+<!DOCTYPE html>
+<html>
+<head>
+<title>Admin Dashboard</title>
+<style>
+body { font-family:Arial; background:#222; color:white; padding:20px; }
+.card { background:#333; padding:20px; margin-bottom:15px; }
+</style>
+</head>
+<body>
+
+<h1>ADMIN PANEL</h1>
+
+<div class="card">
+<h3>Registered Users</h3>
+<?php
+$res = $db->query("SELECT fullname, add_no, role FROM users");
+while ($u = $res->fetchArray()) {
+    echo "<p>{$u['fullname']} ({$u['add_no']}) - {$u['role']}</p>";
+}
+?>
+</div>
+
+<div class="card">
+<h3>All Items</h3>
+<?php
+$res = $db->query("SELECT name, type FROM items");
+while ($i = $res->fetchArray()) {
+    echo "<p>{$i['name']} - {$i['type']}</p>";
+}
+?>
+</div>
+
+</body>
+</html>
